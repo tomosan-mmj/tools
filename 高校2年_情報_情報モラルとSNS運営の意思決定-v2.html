@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNSプラットフォーム運営シミュレーション</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --box-bg: #fff;
+            --freedom-color: #3498db;
+            --safety-color: #2ecc71;
+            --cost-color: #e74c3c;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: var(--box-bg);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3 { color: #2c3e50; }
+        
+        /* メーター部分のデザイン */
+        .meters-container {
+            display: flex;
+            justify-content: space-between;
+            background: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            position: sticky;
+            top: 10px;
+            z-index: 100;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .meter-box { width: 31%; }
+        .meter-label { font-weight: bold; margin-bottom: 8px; font-size: 0.92em; display: flex; justify-content: space-between;}
+        .meter-bar {
+            width: 100%;
+            background-color: #bdc3c7;
+            height: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .meter-fill {
+            height: 100%;
+            transition: width 0.6s ease-in-out, background-color 0.6s ease;
+        }
+
+        /* トラブル表示エリア */
+        #scenario-container { margin-bottom: 20px; }
+        .scenario-title { font-size: 1.3em; border-left: 5px solid #2c3e50; padding-left: 10px; margin-bottom: 15px; }
+        .scenario-desc { font-size: 1.05em; margin-bottom: 25px; }
+        
+        /* 選択肢ボタン */
+        .choices { display: flex; flex-direction: column; gap: 15px; }
+        .choice-btn {
+            padding: 15px 20px;
+            font-size: 1em;
+            background-color: #34495e;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.3s;
+        }
+        .choice-btn:hover { background-color: #2c3e50; }
+        .choice-btn:disabled { background-color: #95a5a6; cursor: not-allowed; }
+        
+        /* フィードバック表示エリア */
+        #feedback-box {
+            display: none;
+            background: #fff3cd;
+            padding: 20px;
+            border-left: 5px solid #ffc107;
+            margin-top: 25px;
+            border-radius: 4px;
+        }
+        .feedback-text { white-space: pre-line; font-weight: bold; margin-bottom: 15px; color: #856404; }
+        
+        /* 次へボタン */
+        .next-btn {
+            padding: 10px 25px;
+            font-size: 1.1em;
+            background-color: #27ae60;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            display: block;
+            margin-left: auto;
+        }
+        .next-btn:hover { background-color: #219150; }
+
+        /* 最終考察エリア */
+        #reflection-container {
+            display: none;
+            margin-top: 40px;
+            border-top: 2px solid #ecf0f1;
+            padding-top: 30px;
+        }
+        .reflection-title { font-size: 1.2em; color: #d35400; margin-bottom: 15px; }
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 1em;
+            resize: vertical;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>SNSプラットフォーム運営シミュレーション</h1>
+    <p>あなたは新しく立ち上がったSNSアプリの「運営責任者」です。サービスの拡大に伴い、様々なトラブルが発生し始めました。プラットフォームのルールをどのように決定するか、3つの選択肢から選んで対応してください。<br>あなたの決断は「メーター」を変動させ、周囲からの評価に直結します。</p>
+
+    <div class="meters-container">
+        <div class="meter-box">
+            <div class="meter-label">
+                <span>ユーザーの自由度</span><span id="freedom-val">50%</span>
+            </div>
+            <div class="meter-bar"><div id="freedom-bar" class="meter-fill" style="width: 50%; background-color: var(--freedom-color);"></div></div>
+        </div>
+        <div class="meter-box">
+            <div class="meter-label">
+                <span>情報の信頼性（安全性）</span><span id="safety-val">50%</span>
+            </div>
+            <div class="meter-bar"><div id="safety-bar" class="meter-fill" style="width: 50%; background-color: var(--safety-color);"></div></div>
+        </div>
+        <div class="meter-box">
+            <div class="meter-label">
+                <span>運営コスト（負担）</span><span id="cost-val">20%</span>
+            </div>
+            <div class="meter-bar"><div id="cost-bar" class="meter-fill" style="width: 20%; background-color: var(--cost-color);"></div></div>
+        </div>
+    </div>
+
+    <div id="scenario-container">
+        <h2 id="scenario-title" class="scenario-title"></h2>
+        <p id="scenario-desc" class="scenario-desc"></p>
+        <div id="choices-container" class="choices"></div>
+    </div>
+
+    <div id="feedback-box">
+        <div id="feedback-text" class="feedback-text"></div>
+        <button id="next-btn" class="next-btn">次のトラブルへ進む</button>
+    </div>
+
+    <div id="reflection-container">
+        <h3 class="reflection-title">最終考察：表現の自由と利用者の安全のバランスを取るために、プラットフォーム運営者はどこまで介入すべきだと考えますか？</h3>
+        <p>これまでの選択とその結果（メーターの変動や批判の声）を踏まえ、あなたの意見をまとめてください。</p>
+        <textarea placeholder="ここにあなたの考えを入力してください..."></textarea>
+    </div>
+</div>
+
+<script>
+    // メーターの初期値
+    let meters = { freedom: 50, safety: 50, cost: 20 };
+    let currentStep = 0;
+
+    // シナリオデータ（5つのトラブル）
+    const scenarios = [
+        {
+            title: "トラブル①：AI生成の精巧な偽画像（フェイクニュース）の拡散",
+            description: "政治家のスキャンダルをでっち上げたAI生成画像がプラットフォーム上で急激に拡散されています。事実ではないと判明していますが、本物だと信じ込むユーザーが続出しています。運営としてどう対応しますか？",
+            choices: [
+                {
+                    text: "A: AI判定システムを導入し、疑わしい画像を【完全自動削除】する",
+                    impact: { freedom: -25, safety: +35, cost: +30 },
+                    feedback: "【ユーザー】「正当な風刺画像まで消された！表現の自由の侵害だ！」\n【株主】「高額なAIシステムの導入と維持で、運営コストが跳ね上がっているぞ！」"
+                },
+                {
+                    text: "B: ユーザーからの【通報があった場合のみ】目視確認して削除する",
+                    impact: { freedom: +10, safety: -15, cost: +10 },
+                    feedback: "【ユーザー】「通報から削除までの対応が遅すぎる。すでに偽情報が広がりきってしまった。」\n【社会の声】「運営の対応が後手に回り、被害の拡大を防げていない。」"
+                },
+                {
+                    text: "C: 表現の自由を重んじ、プラットフォーム側では【一切介入せず放置】する",
+                    impact: { freedom: +30, safety: -35, cost: 0 },
+                    feedback: "【スポンサー】「フェイクニュースが蔓延する無法地帯に広告は出せない。契約を打ち切る！」\n【社会の声】「偽情報を放置する極めて無責任なプラットフォームだ。」"
+                }
+            ]
+        },
+        {
+            title: "トラブル②：特定ユーザーへの匿名の集中的な誹謗中傷",
+            description: "あるクリエイターに対して、匿名アカウントからの誹謗中傷（ネットいじめ）が殺到しています。クリエイターは精神的に追い詰められ、アカウントの休止（利用停止）を宣言しました。これ以上の被害を防ぐためにどうしますか？",
+            choices: [
+                {
+                    text: "A: 全ユーザーに【実名登録または身分証提出を義務化】する",
+                    impact: { freedom: -35, safety: +30, cost: -5 },
+                    feedback: "【ユーザー】「プライバシーが心配だ。気軽に発言できないなら別のSNSに移行する。」\n【株主】「アクティブユーザー数が激減し、プラットフォームの価値が暴落しているぞ！」"
+                },
+                {
+                    text: "B: 監視チームを増員し、悪質なアカウントを【目視確認で次々と凍結】する",
+                    impact: { freedom: -10, safety: +20, cost: +40 },
+                    feedback: "【株主】「大量の監視チームを雇う人件費で、利益が完全に圧迫されている。大赤字だ！」\n【ユーザー】「基準が曖昧で、凍結される人とされない人の不公平感がある。」"
+                },
+                {
+                    text: "C: 当事者間の問題とし、ユーザー自身が使う【ブロック機能のみ】で対応させる",
+                    impact: { freedom: +20, safety: -25, cost: 0 },
+                    feedback: "【メディア】「『ユーザー間の問題』と逃げ、被害者を見殺しにする無責任な運営方針だ」と大炎上。\n【社会の声】「いじめを放置する危険なアプリとして、アプリストアからの削除や行政指導が検討される事態に。」"
+                }
+            ]
+        },
+        {
+            title: "トラブル③：政治的な過激発言やヘイトスピーチの増加",
+            description: "社会的な対立が深まる中、特定の思想を持つグループが過激な発言や他者への攻撃的な投稿を繰り返しています。アプリ内の空気が非常に悪化していますが、明確な犯罪予告や法違反までは断定できないグレーゾーンの投稿です。どう対応しますか？",
+            choices: [
+                {
+                    text: "A: アルゴリズムを操作し、過激な投稿をタイムラインで【こっそり非表示化】（シャドウバン）する",
+                    impact: { freedom: -30, safety: +15, cost: +10 },
+                    feedback: "【ユーザー】「勝手に発言を隠された！アルゴリズムの透明性が全くなく、悪質な言論統制だ！」\n【専門家】「基準を公表せずに介入するのはプラットフォームとして最も危険な行為だ。」"
+                },
+                {
+                    text: "B: 専門チームを設置し、過激・不確かな発言に【ファクトチェックのラベル】を付与する",
+                    impact: { freedom: 0, safety: +25, cost: +35 },
+                    feedback: "【株主】「一つ一つファクトチェックを行うコストと時間が莫大すぎる。現実的な運営モデルではない！」\n【ユーザー】「運営の思想によってラベル貼りが偏っているのではないか？」"
+                },
+                {
+                    text: "C: 法的な一線を越えない限り、【全て無制限に許可】する",
+                    impact: { freedom: +30, safety: -40, cost: 0 },
+                    feedback: "【社会の声】「過激な意見が先鋭化し、分断を煽る温床になっている。政府からの法規制や介入が必要だ。」"
+                }
+            ]
+        },
+        {
+            title: "トラブル④：他人の個人情報や住所の晒し行為（個人情報漏洩）",
+            description: "あるユーザーの過去の軽微なマナー違反をきっかけに、本名・住所・通学先などの個人情報が特定され、プラットフォーム上で拡散（晒し行為）されています。また、外部から流出したパスワードリストを使った不正ログインの報告も相次いでいます。運営としてどう対応しますか？",
+            choices: [
+                {
+                    text: "A: 電話番号や住所などの個人情報が疑われる投稿を【AIで自動ブロック】し、全ユーザーに多要素認証を強制する",
+                    impact: { freedom: -20, safety: +35, cost: +25 },
+                    feedback: "【ユーザー】「ログインの手間が増えたうえ、店舗の連絡先やイベント告知の投稿まで誤検知でブロックされた！」\n【株主】「セキュリティ強化のシステム投資で運営コストがさらに膨らんでいる。」"
+                },
+                {
+                    text: "B: 本人からの【削除申請と本人確認書類の提出】があった場合のみ、投稿を削除する",
+                    impact: { freedom: +5, safety: -15, cost: +10 },
+                    feedback: "【被害者】「本人確認の手続きに時間がかかり、その間に個人情報がネット中にコピーされてしまった。」\n【専門家】「個人情報保護法の観点からも、拡散防止の初動としては不十分だ。」"
+                },
+                {
+                    text: "C: 公開情報の収集・共有はユーザーの自己責任とし、【運営は原則関与せず】警察への相談を促す",
+                    impact: { freedom: +25, safety: -35, cost: 0 },
+                    feedback: "【行政機関】「プライバシー侵害や個人情報漏洩を助長する悪質なプラットフォームとして行政指導が入る事態に！」\n【ユーザー】「安心して使えない危険なアプリだ」と退会者が続出。"
+                }
+            ]
+        },
+        {
+            title: "トラブル⑤：偽の投資広告やフィッシング詐欺リンクの横行",
+            description: "有名人の写真や名前を無断使用した「必ず儲かる投資話」の広告や、偽の当選通知からクレジットカード情報を盗み取るフィッシングサイトへの誘導投稿が急増しています。実際に金銭被害に遭ったユーザーも出始めています。どう対応しますか？",
+            choices: [
+                {
+                    text: "A: 外部URLを含む投稿・広告を【すべて事前審査制】にし、審査を通過したものだけ公開する",
+                    impact: { freedom: -30, safety: +35, cost: +35 },
+                    feedback: "【ユーザー】「ニュース記事や動画のリンクすらすぐ共有できず、SNSとしてのリアルタイム性が失われた！」\n【株主】「膨大な投稿と広告を人間が事前審査する人件費で、事業の継続が危うい！」"
+                },
+                {
+                    text: "B: 詐欺の報告が多いURLやキーワードを【ブラックリスト登録】し、該当リンクに警告画面を表示する",
+                    impact: { freedom: -5, safety: +15, cost: +15 },
+                    feedback: "【ユーザー】「詐欺業者が次々と新しいURLを作るため、いたちごっこになって被害が止まらない。」\n【広告主】「詐欺広告と同じ画面に自社の広告が表示され、ブランドイメージが傷ついた。」"
+                },
+                {
+                    text: "C: 広告収益を優先し、取引トラブルは利用者と広告主の責任として【審査なしで掲載を続ける】",
+                    impact: { freedom: +20, safety: -40, cost: -10 },
+                    feedback: "【社会の声】「詐欺の温床を放置して広告料を稼いでいる！」とメディアで連日報道され大炎上。\n【決済会社】「コンプライアンス上の問題がある」としてアプリ内決済の提携を打ち切られた。"
+                }
+            ]
+        }
+    ];
+
+    // メーターの更新処理
+    function updateMetersUI() {
+        document.getElementById('freedom-val').innerText = meters.freedom + "%";
+        document.getElementById('freedom-bar').style.width = meters.freedom + "%";
+        
+        document.getElementById('safety-val').innerText = meters.safety + "%";
+        document.getElementById('safety-bar').style.width = meters.safety + "%";
+        
+        document.getElementById('cost-val').innerText = meters.cost + "%";
+        document.getElementById('cost-bar').style.width = meters.cost + "%";
+        
+        // コストが高すぎる場合は警告色を強める
+        if (meters.cost >= 80) {
+            document.getElementById('cost-bar').style.backgroundColor = "#c0392b";
+        } else {
+            document.getElementById('cost-bar').style.backgroundColor = "var(--cost-color)";
+        }
+    }
+
+    // シナリオの描画
+    function loadScenario(index) {
+        const s = scenarios[index];
+        document.getElementById('scenario-title').innerText = s.title;
+        document.getElementById('scenario-desc').innerText = s.description;
+        
+        const choicesContainer = document.getElementById('choices-container');
+        choicesContainer.innerHTML = "";
+        
+        s.choices.forEach((choice, i) => {
+            const btn = document.createElement('button');
+            btn.className = "choice-btn";
+            btn.innerText = choice.text;
+            btn.onclick = () => selectChoice(choice, btn);
+            choicesContainer.appendChild(btn);
+        });
+        
+        document.getElementById('feedback-box').style.display = 'none';
+    }
+
+    // 選択肢をクリックした時の処理
+    function selectChoice(choice, btn) {
+        // ボタンを無効化して連続クリックを防ぐ
+        const buttons = document.querySelectorAll('.choice-btn');
+        buttons.forEach(b => b.disabled = true);
+        btn.style.backgroundColor = "#e67e22"; // 選択したボタンの色を変更
+        
+        // メーターの変動（0〜100の範囲内に制限）
+        meters.freedom = Math.max(0, Math.min(100, meters.freedom + choice.impact.freedom));
+        meters.safety = Math.max(0, Math.min(100, meters.safety + choice.impact.safety));
+        meters.cost = Math.max(0, Math.min(100, meters.cost + choice.impact.cost));
+        
+        updateMetersUI();
+        
+        // フィードバックの表示
+        document.getElementById('feedback-text').innerText = "【結果】\n" + choice.feedback;
+        document.getElementById('feedback-box').style.display = 'block';
+        
+        // 最終問題の場合はボタンのテキストを変更
+        if (currentStep === scenarios.length - 1) {
+            document.getElementById('next-btn').innerText = "最終考察へ進む";
+        }
+    }
+
+    // 「次へ」ボタンの処理
+    document.getElementById('next-btn').onclick = () => {
+        currentStep++;
+        if (currentStep < scenarios.length) {
+            loadScenario(currentStep);
+        } else {
+            // シミュレーション終了、考察エリア表示
+            document.getElementById('scenario-container').style.display = 'none';
+            document.getElementById('feedback-box').style.display = 'none';
+            document.getElementById('reflection-container').style.display = 'block';
+        }
+    };
+
+    // 初期化
+    updateMetersUI();
+    loadScenario(currentStep);
+</script>
+
+</body>
+</html>
