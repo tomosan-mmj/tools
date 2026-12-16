@@ -112,6 +112,21 @@
             padding-top: 30px;
         }
         .reflection-title { font-size: 1.2em; color: #d35400; margin-bottom: 15px; }
+        .student-info {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .student-info input {
+            padding: 10px 12px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 1em;
+            font-family: inherit;
+            flex: 1;
+            min-width: 140px;
+        }
         textarea {
             width: 100%;
             height: 150px;
@@ -123,6 +138,20 @@
             box-sizing: border-box;
             font-family: inherit;
         }
+        .save-btn {
+            padding: 12px 28px;
+            font-size: 1.1em;
+            font-weight: bold;
+            background-color: #2980b9;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            display: block;
+            margin: 20px 0 0 auto;
+            transition: background 0.3s;
+        }
+        .save-btn:hover { background-color: #1f618d; }
     </style>
 </head>
 <body>
@@ -166,7 +195,12 @@
     <div id="reflection-container">
         <h3 class="reflection-title">最終考察：表現の自由と利用者の安全のバランスを取るために、プラットフォーム運営者はどこまで介入すべきだと考えますか？</h3>
         <p>これまでの選択とその結果（メーターの変動や批判の声）を踏まえ、あなたの意見をまとめてください。</p>
-        <textarea placeholder="ここにあなたの考えを入力してください..."></textarea>
+        <div class="student-info">
+            <input type="text" id="student-class" placeholder="クラス・出席番号（例：2年1組 15番）">
+            <input type="text" id="student-name" placeholder="氏名">
+        </div>
+        <textarea id="reflection-input" placeholder="ここにあなたの考えを入力してください..."></textarea>
+        <button id="save-btn" class="save-btn">結果と考察をファイルに保存する</button>
     </div>
 </div>
 
@@ -174,6 +208,8 @@
     // メーターの初期値
     let meters = { freedom: 50, safety: 50, cost: 20 };
     let currentStep = 0;
+    // ユーザーの選択履歴を保存する配列
+    let choiceHistory = [];
 
     // シナリオデータ（5つのトラブル）
     const scenarios = [
@@ -336,6 +372,14 @@
         meters.cost = Math.max(0, Math.min(100, meters.cost + choice.impact.cost));
         
         updateMetersUI();
+
+        // 履歴に現在の選択とメーター状態を記録
+        choiceHistory.push({
+            title: scenarios[currentStep].title,
+            selectedText: choice.text,
+            feedback: choice.feedback,
+            metersAfter: { ...meters }
+        });
         
         // フィードバックの表示
         document.getElementById('feedback-text').innerText = "【結果】\n" + choice.feedback;
@@ -358,6 +402,62 @@
             document.getElementById('feedback-box').style.display = 'none';
             document.getElementById('reflection-container').style.display = 'block';
         }
+    };
+
+    // 結果と考察をテキストファイルに保存する処理
+    document.getElementById('save-btn').onclick = () => {
+        const studentClass = document.getElementById('student-class').value.trim();
+        const studentName = document.getElementById('student-name').value.trim();
+        const reflection = document.getElementById('reflection-input').value.trim();
+
+        if (!reflection) {
+            alert("最終考察が入力されていません。意見を入力してから保存してください。");
+            return;
+        }
+
+        const now = new Date();
+        const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+        let content = "==================================================\n";
+        content += "SNSプラットフォーム運営シミュレーション 学習記録\n";
+        content += "==================================================\n";
+        content += `実施日時：${dateStr}\n`;
+        if (studentClass) content += `クラス・番号：${studentClass}\n`;
+        if (studentName) content += `氏名：${studentName}\n`;
+        content += "\n";
+
+        content += "■ 最終メーター結果\n";
+        content += `・ユーザーの自由度　　　：${meters.freedom}%\n`;
+        content += `・情報の信頼性（安全性）：${meters.safety}%\n`;
+        content += `・運営コスト（負担）　　：${meters.cost}%\n\n`;
+
+        content += "■ 各トラブルへの意思決定と結果（全5問）\n";
+        content += "--------------------------------------------------\n";
+        choiceHistory.forEach((item, index) => {
+            content += `【第${index + 1}問】${item.title}\n`;
+            content += `選択した対応：${item.selectedText}\n`;
+            content += `周囲の反応：\n${item.feedback}\n`;
+            content += `（この時点のメーター → 自由度: ${item.metersAfter.freedom}% / 安全性: ${item.metersAfter.safety}% / コスト: ${item.metersAfter.cost}%）\n`;
+            content += "--------------------------------------------------\n";
+        });
+
+        content += "\n■ 最終考察\n";
+        content += "問い：表現の自由と利用者の安全のバランスを取るために、プラットフォーム運営者はどこまで介入すべきだと考えますか？\n\n";
+        content += reflection + "\n";
+
+        // BOM付きUTF-8でテキストファイル（.txt）としてダウンロード（Windowsメモ帳・Excel等での文字化け防止）
+        const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+        const blob = new Blob([bom, content], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+        const safeName = studentName ? `_${studentName}` : "";
+        a.download = `SNS運営シミュレーション結果${safeName}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     };
 
     // 初期化
