@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>冷戦期の国際関係 マッピング分析</title>
+    <!-- Tailwind CSSの読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* カスタムスタイル */
+        .card-transition {
+            /* 年代切り替え時にカードが滑らかに移動するアニメーション */
+            transition: left 0.4s ease-out, top 0.4s ease-out;
+        }
+        .dragging {
+            /* ドラッグ中はアニメーションを無効化し、影を濃くする */
+            transition: none !important;
+            z-index: 50 !important;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            transform: translate(-50%, -50%) scale(1.05) !important;
+        }
+        /* 座標平面のドット背景 */
+        .dot-pattern {
+            background-image: radial-gradient(#cbd5e1 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+        }
+        /* 国旗SVGの共通スタイル */
+        .flag-svg {
+            width: 36px;
+            height: 24px;
+            border-radius: 3px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+            border: 1px solid #e2e8f0;
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans h-screen flex flex-col overflow-hidden selection:bg-blue-200">
+
+    <!-- ヘッダーと年代タブ -->
+    <header class="flex-none pt-4 px-4 sm:px-8 bg-white shadow-sm z-10 relative">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div class="pb-2">
+                <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">冷戦期の国際関係 マッピング分析</h1>
+                <p class="text-sm text-slate-500 mt-1">各国のカードを年代ごとに配置し、国際関係の変化を分析せよ</p>
+            </div>
+            
+            <!-- 年代切り替えタブのコンテナ -->
+            <div id="tabs" class="flex space-x-1 overflow-x-auto pb-0">
+                <!-- タブはJavaScriptで動的に生成されます -->
+            </div>
+        </div>
+    </header>
+
+    <!-- メインのワークスペース（座標平面） -->
+    <main class="flex-grow p-4 sm:p-6 flex justify-center items-center relative overflow-hidden">
+        <div class="w-full max-w-6xl h-full flex flex-col relative">
+            
+            <!-- 座標平面コンテナ -->
+            <div id="plane" class="w-full h-full relative bg-slate-50 border-2 border-slate-300 shadow-inner rounded-xl overflow-hidden touch-none dot-pattern">
+                
+                <!-- Y軸（縦線） -->
+                <div class="absolute left-1/2 top-0 h-full w-0.5 bg-slate-400 -translate-x-1/2"></div>
+                <!-- X軸（横線） -->
+                <div class="absolute top-1/2 left-0 w-full h-0.5 bg-slate-400 -translate-y-1/2"></div>
+                
+                <!-- 軸ラベル -->
+                <div class="absolute top-4 left-1/2 -translate-x-1/2 bg-white/95 border border-slate-200 px-5 py-2 rounded-full text-sm font-bold text-blue-700 shadow-sm z-0 whitespace-nowrap">
+                    親米（資本主義陣営）
+                </div>
+                
+                <div class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/95 border border-slate-200 px-5 py-2 rounded-full text-sm font-bold text-red-700 shadow-sm z-0 whitespace-nowrap">
+                    親ソ（社会主義陣営）
+                </div>
+                
+                <div class="absolute left-4 top-1/2 -translate-y-1/2 bg-white/95 border border-slate-200 px-4 py-2 rounded-xl text-sm font-bold text-slate-700 shadow-sm z-0 max-w-[130px] text-center leading-tight">
+                    積極介入<br><span class="text-xs font-normal text-slate-500">（軍事・経済）</span>
+                </div>
+                
+                <div class="absolute right-4 top-1/2 -translate-y-1/2 bg-white/95 border border-slate-200 px-4 py-2 rounded-xl text-sm font-bold text-slate-700 shadow-sm z-0 max-w-[120px] text-center leading-tight">
+                    非同盟・<br>中立的
+                </div>
+
+                <!-- 国のカードはJavaScriptでこの中に配置されます -->
+            </div>
+            
+            <!-- 初期配置に関するヒント -->
+            <div class="absolute bottom-2 right-2 text-xs text-slate-400 pointer-events-none">
+                ※カードをドラッグして自由に配置してください
+            </div>
+        </div>
+    </main>
+
+    <!-- フッター（論述エリア） -->
+    <footer class="flex-none p-4 sm:px-8 sm:py-6 bg-white border-t border-slate-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-10">
+        <div class="max-w-6xl mx-auto flex flex-col h-full">
+            <label for="reflection" class="block text-sm sm:text-base font-bold text-slate-700 mb-2">
+                特定の国の立ち位置が年代によってどう変化したか、その背景にある歴史的事件（キューバ危機、中ソ対立など）を交えて論述せよ。
+            </label>
+            <textarea id="reflection" class="w-full h-24 sm:h-32 p-3 sm:p-4 border-2 border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none text-slate-800 transition-shadow text-sm sm:text-base" placeholder="ここに論述を入力してください..."></textarea>
+        </div>
+    </footer>
+
+    <!-- アプリケーションロジック -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // SVG国旗データ定義（どのOS・ブラウザでも確実に表示されるインラインSVG）
+            const flags = {
+                us: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="24" fill="#B22234"/>
+                        <path d="M0,2.77h36 M0,6.46h36 M0,10.15h36 M0,13.85h36 M0,17.54h36 M0,21.23h36" stroke="#FFF" stroke-width="1.85"/>
+                        <rect width="15" height="13" fill="#3C3B6E"/>
+                        <g fill="#FFF">
+                            <circle cx="3" cy="2.5" r="0.7"/><circle cx="7.5" cy="2.5" r="0.7"/><circle cx="12" cy="2.5" r="0.7"/>
+                            <circle cx="5.2" cy="4.5" r="0.7"/><circle cx="9.8" cy="4.5" r="0.7"/>
+                            <circle cx="3" cy="6.5" r="0.7"/><circle cx="7.5" cy="6.5" r="0.7"/><circle cx="12" cy="6.5" r="0.7"/>
+                            <circle cx="5.2" cy="8.5" r="0.7"/><circle cx="9.8" cy="8.5" r="0.7"/>
+                            <circle cx="3" cy="10.5" r="0.7"/><circle cx="7.5" cy="10.5" r="0.7"/><circle cx="12" cy="10.5" r="0.7"/>
+                        </g>
+                    </svg>`,
+                ussr: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="24" fill="#CD0000"/>
+                        <!-- 星 -->
+                        <polygon points="7.5,2.2 8,3.6 9.5,3.6 8.3,4.5 8.7,5.9 7.5,5 6.3,5.9 6.7,4.5 5.5,3.6 7,3.6" fill="#FFD700"/>
+                        <!-- 鎌と槌 -->
+                        <path d="M8.5,7.2 A3.2,3.2 0 1,1 5.2,10.5" fill="none" stroke="#FFD700" stroke-width="1.1" stroke-linecap="round"/>
+                        <path d="M5.5,8.2 L9.5,11.2 M6.2,7.2 L4.8,8.6 L6.3,9.8 L7.7,8.4 Z" stroke="#FFD700" stroke-width="1.1" fill="#FFD700"/>
+                    </svg>`,
+                chn: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="24" fill="#DE2910"/>
+                        <polygon points="6,3.2 6.8,5.6 9.3,5.6 7.3,7.1 8,9.5 6,8 4,9.5 4.7,7.1 2.7,5.6 5.2,5.6" fill="#FFDE00"/>
+                        <circle cx="11.5" cy="2.8" r="0.8" fill="#FFDE00"/>
+                        <circle cx="13.5" cy="5.2" r="0.8" fill="#FFDE00"/>
+                        <circle cx="13.5" cy="8.2" r="0.8" fill="#FFDE00"/>
+                        <circle cx="11.5" cy="10.5" r="0.8" fill="#FFDE00"/>
+                    </svg>`,
+                ind: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="8" fill="#FF9933"/>
+                        <rect y="8" width="36" height="8" fill="#FFFFFF"/>
+                        <rect y="16" width="36" height="8" fill="#138808"/>
+                        <circle cx="18" cy="12" r="3.2" fill="none" stroke="#000080" stroke-width="0.7"/>
+                        <circle cx="18" cy="12" r="0.7" fill="#000080"/>
+                    </svg>`,
+                cub: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="24" fill="#002A8F"/>
+                        <rect y="4.8" width="36" height="4.8" fill="#FFFFFF"/>
+                        <rect y="14.4" width="36" height="4.8" fill="#FFFFFF"/>
+                        <polygon points="0,0 18,12 0,24" fill="#CF142B"/>
+                        <polygon points="6,8.8 6.8,11.1 9.2,11.1 7.3,12.5 8,14.8 6,13.4 4,14.8 4.7,12.5 2.8,11.1 5.2,11.1" fill="#FFFFFF"/>
+                    </svg>`,
+                fra: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="12" height="24" fill="#002395"/>
+                        <rect x="12" width="12" height="24" fill="#FFFFFF"/>
+                        <rect x="24" width="12" height="24" fill="#ED2939"/>
+                    </svg>`,
+                gbr: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="24" fill="#012169"/>
+                        <path d="M0,0 L36,24 M36,0 L0,24" stroke="#FFFFFF" stroke-width="4"/>
+                        <path d="M0,0 L36,24 M36,0 L0,24" stroke="#C8102E" stroke-width="2"/>
+                        <path d="M18,0 V24 M0,12 H36" stroke="#FFFFFF" stroke-width="6.5"/>
+                        <path d="M18,0 V24 M0,12 H36" stroke="#C8102E" stroke-width="4"/>
+                    </svg>`,
+                egy: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="8" fill="#CE1126"/>
+                        <rect y="8" width="36" height="8" fill="#FFFFFF"/>
+                        <rect y="16" width="36" height="8" fill="#000000"/>
+                        <!-- サラディンの鷲 -->
+                        <path d="M16.5,9.5 L19.5,9.5 L19,14.5 L17,14.5 Z M15.5,10.5 L20.5,10.5 L18,13 Z" fill="#C09300"/>
+                    </svg>`,
+                jpn: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="24" fill="#FFFFFF"/>
+                        <circle cx="18" cy="12" r="6.5" fill="#BC002D"/>
+                    </svg>`,
+                frg: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="8" fill="#000000"/>
+                        <rect y="8" width="36" height="8" fill="#DD0000"/>
+                        <rect y="16" width="36" height="8" fill="#FFCE00"/>
+                    </svg>`,
+                gdr: `<svg class="flag-svg" viewBox="0 0 36 24">
+                        <rect width="36" height="8" fill="#000000"/>
+                        <rect y="8" width="36" height="8" fill="#DD0000"/>
+                        <rect y="16" width="36" height="8" fill="#FFCE00"/>
+                        <!-- 東ドイツ国章（コンパス・ハンマー・麦の穂） -->
+                        <circle cx="18" cy="12" r="4.2" fill="#DD0000" stroke="#FFCE00" stroke-width="1.2"/>
+                        <path d="M18,9.2 L16.2,14.5 M18,9.2 L19.8,14.5 M16.3,12.2 H19.7" stroke="#FFCE00" stroke-width="0.9"/>
+                    </svg>`
+            };
+
+            // 国のデータ定義
+            const countries = [
+                { id: 'us', name: 'アメリカ', flag: flags.us },
+                { id: 'ussr', name: 'ソ連', flag: flags.ussr },
+                { id: 'chn', name: '中国', flag: flags.chn },
+                { id: 'ind', name: 'インド', flag: flags.ind },
+                { id: 'cub', name: 'キューバ', flag: flags.cub },
+                { id: 'fra', name: 'フランス', flag: flags.fra },
+                { id: 'gbr', name: 'イギリス', flag: flags.gbr },
+                { id: 'egy', name: 'エジプト', flag: flags.egy },
+                { id: 'jpn', name: '日本', flag: flags.jpn },
+                { id: 'frg', name: '西ドイツ', flag: flags.frg },
+                { id: 'gdr', name: '東ドイツ', flag: flags.gdr }
+            ];
+
+            const decades = ['1950s', '1960s', '1970s', '1980s'];
+            const decadeLabels = {
+                '1950s': '1950年代',
+                '1960s': '1960年代',
+                '1970s': '1970年代',
+                '1980s': '1980年代'
+            };
+
+            let currentDecade = '1950s';
+            // 各年代の配置状態を保存するオブジェクト
+            const state = {
+                '1950s': {}
+            };
+
+            const plane = document.getElementById('plane');
+            const tabsContainer = document.getElementById('tabs');
+            const cards = {}; // 生成したDOM要素の参照を保持
+
+            // 1. 初期配置（1950年代）の設定
+            countries.forEach((country, index) => {
+                const total = countries.length;
+                const x = 10 + (80 / (total - 1)) * index;
+                const y = 85;
+                state['1950s'][country.id] = { x, y };
+            });
+
+            // 2. カードDOMの生成と配置
+            countries.forEach(country => {
+                const card = document.createElement('div');
+                card.id = `card-${country.id}`;
+                card.className = `country-card card-transition absolute px-2.5 py-2 bg-white border-2 border-slate-200 rounded-xl shadow-md cursor-grab active:cursor-grabbing hover:shadow-lg hover:border-slate-300 select-none flex flex-col items-center justify-center min-w-[76px] z-10`;
+                card.style.transform = 'translate(-50%, -50%)';
+                card.style.touchAction = 'none';
+                
+                card.innerHTML = `
+                    <div class="mb-1 pointer-events-none">${country.flag}</div>
+                    <span class="text-xs font-bold text-slate-700 leading-none">${country.name}</span>
+                `;
+                
+                // 初期の座標を適用
+                const pos = state['1950s'][country.id];
+                card.style.left = `${pos.x}%`;
+                card.style.top = `${pos.y}%`;
+                
+                // イベントリスナーの付与
+                card.addEventListener('mousedown', onDragStart);
+                card.addEventListener('touchstart', onDragStart, { passive: false });
+                
+                plane.appendChild(card);
+                cards[country.id] = card;
+            });
+
+            // 3. 年代タブの生成
+            decades.forEach(decade => {
+                const btn = document.createElement('button');
+                btn.id = `tab-${decade}`;
+                btn.textContent = decadeLabels[decade];
+                btn.onclick = () => switchDecade(decade);
+                
+                if (decade === currentDecade) {
+                    btn.className = `px-6 py-3 rounded-t-xl font-bold transition-colors bg-slate-700 text-white shadow-[0_-2px_4px_rgba(0,0,0,0.1)] z-20 relative`;
+                } else {
+                    btn.className = `px-6 py-3 rounded-t-xl font-bold transition-colors bg-slate-200 text-slate-500 hover:bg-slate-300 hover:text-slate-700 z-10 relative`;
+                }
+                
+                tabsContainer.appendChild(btn);
+            });
+
+            // 4. 年代切り替えロジック
+            function switchDecade(newDecade) {
+                if (newDecade === currentDecade) return;
+                
+                saveCurrentState();
+                
+                if (!state[newDecade]) {
+                    state[newDecade] = JSON.parse(JSON.stringify(state[currentDecade]));
+                }
+                
+                document.getElementById(`tab-${currentDecade}`).className = `px-6 py-3 rounded-t-xl font-bold transition-colors bg-slate-200 text-slate-500 hover:bg-slate-300 hover:text-slate-700 z-10 relative`;
+                document.getElementById(`tab-${newDecade}`).className = `px-6 py-3 rounded-t-xl font-bold transition-colors bg-slate-700 text-white shadow-[0_-2px_4px_rgba(0,0,0,0.1)] z-20 relative`;
+                
+                currentDecade = newDecade;
+                restoreState();
+            }
+
+            function saveCurrentState() {
+                if (!state[currentDecade]) state[currentDecade] = {};
+                countries.forEach(country => {
+                    const card = cards[country.id];
+                    const left = parseFloat(card.style.left);
+                    const top = parseFloat(card.style.top);
+                    state[currentDecade][country.id] = { x: left, y: top };
+                });
+            }
+
+            function restoreState() {
+                const currentState = state[currentDecade];
+                countries.forEach(country => {
+                    const card = cards[country.id];
+                    const pos = currentState[country.id];
+                    card.style.left = `${pos.x}%`;
+                    card.style.top = `${pos.y}%`;
+                });
+            }
+
+            // 5. ドラッグ＆ドロップ機能（マウス・タッチ両対応）
+            let activeCard = null;
+            let startX = 0, startY = 0;
+            let initialLeft = 0, initialTop = 0;
+
+            function onDragStart(e) {
+                if (activeCard) return;
+                
+                activeCard = e.currentTarget;
+                activeCard.classList.remove('card-transition');
+                activeCard.classList.add('dragging');
+                
+                const isTouch = e.type === 'touchstart';
+                startX = isTouch ? e.touches[0].clientX : e.clientX;
+                startY = isTouch ? e.touches[0].clientY : e.clientY;
+                
+                initialLeft = parseFloat(activeCard.style.left) || 50;
+                initialTop = parseFloat(activeCard.style.top) || 50;
+            }
+
+            function onDragMove(e) {
+                if (!activeCard) return;
+                
+                if (e.cancelable) e.preventDefault();
+                
+                const isTouch = e.type.includes('touch');
+                const clientX = isTouch ? e.touches[0].clientX : e.clientX;
+                const clientY = isTouch ? e.touches[0].clientY : e.clientY;
+                
+                const dx = clientX - startX;
+                const dy = clientY - startY;
+                
+                const rect = plane.getBoundingClientRect();
+                
+                const dxPercent = (dx / rect.width) * 100;
+                const dyPercent = (dy / rect.height) * 100;
+                
+                let newLeft = initialLeft + dxPercent;
+                let newTop = initialTop + dyPercent;
+                
+                newLeft = Math.max(0, Math.min(100, newLeft));
+                newTop = Math.max(0, Math.min(100, newTop));
+                
+                activeCard.style.left = `${newLeft}%`;
+                activeCard.style.top = `${newTop}%`;
+            }
+
+            function onDragEnd() {
+                if (!activeCard) return;
+                
+                activeCard.classList.add('card-transition');
+                activeCard.classList.remove('dragging');
+                
+                saveCurrentState();
+                activeCard = null;
+            }
+
+            window.addEventListener('mousemove', onDragMove, { passive: false });
+            window.addEventListener('mouseup', onDragEnd);
+            window.addEventListener('touchmove', onDragMove, { passive: false });
+            window.addEventListener('touchend', onDragEnd);
+        });
+    </script>
+</body>
+</html>
