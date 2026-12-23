@@ -96,18 +96,35 @@
       <!-- プレビューとドラッグエリア -->
       <div class="mt-2 flex flex-col items-center">
         <p class="text-sm text-slate-400 mb-2">下の図形を右のタイムライン（全8枠）にドラッグ＆ドロップ！</p>
-        
-        <div id="current-chord-draggable" draggable="true" 
-             class="w-full max-w-sm aspect-square bg-slate-900 rounded-xl border-2 border-dashed border-slate-600 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing hover:border-blue-400 transition-colors relative overflow-hidden group">
-          
-          <!-- 波紋描画エリア -->
-          <div id="ripple-container" class="absolute inset-0 flex items-center justify-center"></div>
-          
-          <!-- コード名表示 -->
-          <div class="relative z-10 bg-slate-900/75 backdrop-blur-sm px-6 py-3 rounded-full border border-slate-700 shadow-xl pointer-events-none flex flex-col items-center">
-            <span id="current-chord-name" class="text-3xl font-bold tracking-widest text-white">C</span>
-            <span id="current-chord-kana" class="text-sm font-medium text-amber-300 mt-0.5">ド メジャー</span>
-            <span id="current-chord-notes" class="text-xs font-mono text-blue-300 mt-1">C4 - E4 - G4</span>
+
+        <div class="w-full flex flex-col sm:flex-row items-stretch justify-center gap-4">
+          <div id="current-chord-draggable" draggable="true"
+               class="w-full sm:w-1/2 aspect-square bg-slate-900 rounded-xl border-2 border-dashed border-slate-600 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing hover:border-blue-400 transition-colors relative overflow-hidden group">
+
+            <!-- 波紋描画エリア -->
+            <div id="ripple-container" class="absolute inset-0 flex items-center justify-center"></div>
+
+            <!-- コード名表示 -->
+            <div class="relative z-10 bg-slate-900/75 backdrop-blur-sm px-5 py-3 rounded-2xl border border-slate-700 shadow-xl pointer-events-none flex flex-col items-center text-center">
+              <span id="current-chord-name" class="text-2xl sm:text-3xl font-bold tracking-widest text-white">C</span>
+              <span id="current-chord-kana" class="text-xs sm:text-sm font-medium text-amber-300 mt-0.5">C メジャー</span>
+              <span id="current-chord-notes" class="text-[11px] font-mono text-blue-300 mt-1">C4 - E4 - G4</span>
+            </div>
+          </div>
+
+          <!-- ピアノ鍵盤プレビュー（C4〜C6 / 2オクターブ） -->
+          <div class="w-full sm:w-1/2 bg-slate-900 rounded-xl border border-slate-700 p-3 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-300">ピアノ鍵盤</span>
+              <div class="flex items-center gap-2 text-[10px] text-slate-400">
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block"></span>ルート</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></span>構成音</span>
+              </div>
+            </div>
+            <div id="piano-keyboard" class="relative w-full h-44 sm:h-52 select-none overflow-hidden rounded-lg bg-slate-950 border border-slate-800">
+              <!-- JSで生成 -->
+            </div>
+            <p class="text-[10px] text-slate-500 mt-2 text-center">C4 〜 C6（構成音ハイライト）</p>
           </div>
         </div>
 
@@ -224,6 +241,7 @@
     const currentChordKanaEl = document.getElementById('current-chord-kana');
     const currentChordNotesEl = document.getElementById('current-chord-notes');
     const rippleContainer = document.getElementById('ripple-container');
+    const pianoKeyboard = document.getElementById('piano-keyboard');
     const currentDraggable = document.getElementById('current-chord-draggable');
 
     const playCurrentBtn = document.getElementById('play-current-btn');
@@ -320,33 +338,82 @@
       });
     }
 
-    function rebuildTypeControls() {
-      const filtered = getFilteredChords();
-      typeSelect.innerHTML = '';
+    // ピアノ鍵盤（semitone 0〜24 = C4〜C6）を生成
+    function initPianoKeyboard() {
+      if (!pianoKeyboard) return;
+      pianoKeyboard.innerHTML = '';
 
-      filtered.forEach(({ chord, globalIndex }, localIdx) => {
-        const option = document.createElement('option');
-        option.value = globalIndex;
-        const tag = chord.category === 'triad' ? '3和音' : '4和音';
-        option.textContent = `[${tag}] ${chord.name} (${chord.short || 'Major'})`;
-        option.dataset.localIndex = localIdx;
-        typeSelect.appendChild(option);
+      const isBlackKey = (semitone) => [1, 3, 6, 8, 10].includes(semitone % 12);
+      const whiteSemitones = [];
+      for (let s = 0; s <= 24; s++) {
+        if (!isBlackKey(s)) whiteSemitones.push(s);
+      }
+
+      const whiteCount = whiteSemitones.length;
+      const whiteWidthPct = 100 / whiteCount;
+
+      const whiteLayer = document.createElement('div');
+      whiteLayer.className = 'relative w-full h-full flex';
+
+      whiteSemitones.forEach((semitone) => {
+        const pitchClass = notes[semitone % 12].label.replace('5', '');
+        const octave = 4 + Math.floor(semitone / 12);
+        const keyEl = document.createElement('div');
+        keyEl.dataset.semitone = semitone;
+        keyEl.style.width = `${whiteWidthPct}%`;
+        keyEl.className = 'piano-white-key h-full bg-slate-100 border-r border-slate-300 last:border-r-0 flex items-end justify-center pb-1.5 text-[9px] font-mono text-slate-600 transition-colors';
+        keyEl.textContent = semitone % 12 === 0 ? `${pitchClass}${octave}` : '';
+        whiteLayer.appendChild(keyEl);
       });
 
-      typeSlider.min = 0;
-      typeSlider.max = Math.max(0, filtered.length - 1);
+      pianoKeyboard.appendChild(whiteLayer);
 
-      // 現在の選択がフィルタ内にあれば維持、なければ先頭へ
-      const foundLocalIdx = filtered.findIndex(item => item.globalIndex === state.typeGlobalIndex);
-      if (foundLocalIdx >= 0) {
-        typeSlider.value = foundLocalIdx;
-        typeSelect.value = state.typeGlobalIndex;
-      } else if (filtered.length > 0) {
-        state.typeGlobalIndex = filtered[0].globalIndex;
-        typeSlider.value = 0;
-        typeSelect.value = state.typeGlobalIndex;
-      }
+      // 白鍵インデックスに対応した黒鍵の配置位置（semitone -> 直前白鍵インデックス）
+      const blackKeyMap = {
+        1: 0, 3: 1, 6: 3, 8: 4, 10: 5,
+        13: 7, 15: 8, 18: 10, 20: 11, 22: 12
+      };
+
+      Object.entries(blackKeyMap).forEach(([semitoneStr, whiteIdx]) => {
+        const semitone = parseInt(semitoneStr, 10);
+        const keyEl = document.createElement('div');
+        keyEl.dataset.semitone = semitone;
+        const leftPct = (whiteIdx + 1) * whiteWidthPct - (whiteWidthPct * 0.32);
+        const widthPct = whiteWidthPct * 0.64;
+        keyEl.style.left = `${leftPct}%`;
+        keyEl.style.width = `${widthPct}%`;
+        keyEl.className = 'piano-black-key absolute top-0 h-[62%] bg-slate-900 border border-slate-950 rounded-b-md z-10 shadow-md transition-colors';
+        pianoKeyboard.appendChild(keyEl);
+      });
     }
+
+    function updatePianoKeyboard(rootOffset, intervals) {
+      if (!pianoKeyboard) return;
+      const activeSet = new Set(intervals.map(interval => rootOffset + interval));
+      const rootSemitone = rootOffset;
+
+      pianoKeyboard.querySelectorAll('[data-semitone]').forEach(el => {
+        const semitone = parseInt(el.dataset.semitone, 10);
+        const isBlack = el.classList.contains('piano-black-key');
+        const isRoot = semitone === rootSemitone;
+        const isActive = activeSet.has(semitone);
+
+        if (isBlack) {
+          el.className = isRoot
+            ? 'piano-black-key absolute top-0 h-[62%] bg-amber-400 border border-amber-200 rounded-b-md z-10 shadow-md transition-colors'
+            : isActive
+              ? 'piano-black-key absolute top-0 h-[62%] bg-blue-500 border border-blue-300 rounded-b-md z-10 shadow-md transition-colors'
+              : 'piano-black-key absolute top-0 h-[62%] bg-slate-900 border border-slate-950 rounded-b-md z-10 shadow-md transition-colors';
+        } else {
+          el.className = isRoot
+            ? 'piano-white-key h-full bg-amber-300 border-r border-amber-500 last:border-r-0 flex items-end justify-center pb-1.5 text-[9px] font-mono font-bold text-slate-900 transition-colors'
+            : isActive
+              ? 'piano-white-key h-full bg-blue-400 border-r border-blue-600 last:border-r-0 flex items-end justify-center pb-1.5 text-[9px] font-mono font-bold text-slate-950 transition-colors'
+              : 'piano-white-key h-full bg-slate-100 border-r border-slate-300 last:border-r-0 flex items-end justify-center pb-1.5 text-[9px] font-mono text-slate-600 transition-colors';
+        }
+      });
+    }
+
     function rebuildTypeControls() {
       const filtered = getFilteredChords();
       typeButtons.innerHTML = '';
@@ -439,6 +506,9 @@
 
       // 波紋の描画
       rippleContainer.innerHTML = generateRippleHTML(state.rootIndex, chordType.intervals);
+
+      // 鍵盤ハイライト更新
+      updatePianoKeyboard(state.rootIndex, chordType.intervals);
     }
 
     // ==========================================
@@ -448,7 +518,7 @@
       timelineContainer.innerHTML = '';
       for (let i = 0; i < TIMELINE_LENGTH; i++) {
         const slot = document.createElement('div');
-        slot.className = 'chord-slot relative aspect-[3/4] bg-slate-900 rounded-xl border-2 border-slate-700 flex flex-col items-center justify-center transition-all';
+        slot.className = 'chord-slot relative aspect-square bg-slate-900 rounded-xl border-2 border-slate-700 flex flex-col items-center justify-center transition-all';
         slot.dataset.index = i;
 
         // 小節番号バッジ
@@ -583,6 +653,7 @@
     // ==========================================
     window.onload = () => {
       initRootLabels();
+      initPianoKeyboard();
       initTimelineSlots();
       rebuildTypeControls();
 
