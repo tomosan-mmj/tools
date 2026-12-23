@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>和音の響きとコード進行 探究シミュレーター（完全版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* スライダーのカスタムスタイル */
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      background: transparent;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 24px;
+      width: 24px;
+      border-radius: 50%;
+      background: #3b82f6;
+      cursor: pointer;
+      margin-top: -8px;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 8px;
+      cursor: pointer;
+      background: #475569;
+      border-radius: 4px;
+    }
+    /* ドラッグ時のスタイル */
+    .dragging {
+      opacity: 0.5;
+    }
+    .drag-over {
+      border-color: #60a5fa !important;
+      background-color: rgba(59, 130, 246, 0.2) !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-blue-500 selection:text-white">
+
+  <!-- ヘッダー -->
+  <header class="bg-slate-800 py-4 shadow-md z-10">
+    <div class="max-w-6xl mx-auto px-4 flex items-center justify-between">
+      <h1 class="text-2xl font-bold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400">
+        Chord Explorer
+      </h1>
+      <p class="text-sm text-slate-400 hidden sm:block">和音の響きとコード進行を探究しよう（C4–C5 / 8枠 / 3・4和音対応）</p>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-grow max-w-6xl mx-auto w-full px-4 py-8 flex flex-col lg:flex-row gap-8">
+    
+    <!-- 左パネル: コード作成 -->
+    <section class="flex-1 bg-slate-800 rounded-2xl p-6 shadow-lg border border-slate-700 flex flex-col gap-6">
+      <h2 class="text-lg font-semibold text-blue-300 border-b border-slate-700 pb-2">1. 和音を作る</h2>
+      
+      <!-- ルート音選択（C4〜C5 全13音） -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label for="root-slider" class="text-sm font-medium text-slate-300">ルート音 (C4 〜 C5 / 全13音)</label>
+          <span id="root-badge" class="text-xs font-mono px-2 py-0.5 rounded bg-slate-900 text-blue-300 border border-slate-700">C (C4)</span>
+        </div>
+        <input type="range" id="root-slider" min="0" max="12" value="0">
+        <div id="root-labels" class="grid grid-cols-13 gap-0.5 text-[10px] sm:text-xs text-slate-500 mt-2 font-mono text-center" style="grid-template-columns: repeat(13, minmax(0, 1fr));">
+          <!-- JSで生成 -->
+        </div>
+      </div>
+
+      <!-- 和音の種類選択（3和音・4和音フィルタ + セレクト/スライダー連動） -->
+      <div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <label class="text-sm font-medium text-slate-300">和音の種類 (3和音・4和音)</label>
+          <div class="inline-flex rounded-lg bg-slate-900 p-1 border border-slate-700 text-xs" role="group" aria-label="和音分類フィルタ">
+            <button type="button" data-filter="all" class="chord-filter-btn px-2.5 py-1 rounded-md bg-blue-600 text-white font-semibold transition-colors">すべて</button>
+            <button type="button" data-filter="triad" class="chord-filter-btn px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors">3和音</button>
+            <button type="button" data-filter="tetrad" class="chord-filter-btn px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors">4和音</button>
+          </div>
+        </div>
+
+        <!-- 置き換え: ドロップダウンを廃止し、タップ可能なラベルボタン群を配置 -->
+        <div id="type-buttons" class="flex flex-wrap gap-2 mb-3" role="group" aria-label="和音の種類選択">
+          <!-- JSで生成 -->
+        </div>
+
+        <input type="range" id="type-slider" min="0" max="0" value="0">
+        <div class="flex items-center justify-between text-xs text-slate-400 mt-2">
+          <span id="type-category-label" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-purple-300">3和音（トライアド）</span>
+          <span id="type-intervals-label" class="font-mono text-slate-400">構成音程: [0, 4, 7]</span>
+        </div>
+      </div>
+
+      <!-- プレビューとドラッグエリア -->
+      <div class="mt-2 flex flex-col items-center">
+        <p class="text-sm text-slate-400 mb-2">下の図形を右のタイムライン（全8枠）にドラッグ＆ドロップ！</p>
+        
+        <div id="current-chord-draggable" draggable="true" 
+             class="w-full max-w-sm aspect-square bg-slate-900 rounded-xl border-2 border-dashed border-slate-600 flex flex-col items-center justify-center cursor-grab active:cursor-grabbing hover:border-blue-400 transition-colors relative overflow-hidden group">
+          
+          <!-- 波紋描画エリア -->
+          <div id="ripple-container" class="absolute inset-0 flex items-center justify-center"></div>
+          
+          <!-- コード名表示 -->
+          <div class="relative z-10 bg-slate-900/75 backdrop-blur-sm px-6 py-3 rounded-full border border-slate-700 shadow-xl pointer-events-none flex flex-col items-center">
+            <span id="current-chord-name" class="text-3xl font-bold tracking-widest text-white">C</span>
+            <span id="current-chord-kana" class="text-sm font-medium text-amber-300 mt-0.5">ド メジャー</span>
+            <span id="current-chord-notes" class="text-xs font-mono text-blue-300 mt-1">C4 - E4 - G4</span>
+          </div>
+        </div>
+
+        <button id="play-current-btn" class="mt-6 w-full py-3 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 rounded-xl font-bold text-lg shadow-lg hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          この和音を鳴らす
+        </button>
+      </div>
+    </section>
+
+    <!-- 右パネル: タイムライン（8枠）と振り返り -->
+    <section class="flex-1 flex flex-col gap-6">
+      
+      <!-- タイムライン -->
+      <div class="bg-slate-800 rounded-2xl p-6 shadow-lg border border-slate-700">
+        <div class="flex items-center justify-between border-b border-slate-700 pb-2 mb-6">
+          <h2 class="text-lg font-semibold text-purple-300">2. コード進行を作る（8小節・8枠）</h2>
+          <button type="button" id="clear-all-btn" class="text-xs text-slate-400 hover:text-red-400 transition-colors">すべてクリア</button>
+        </div>
+        
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="timeline-container">
+          <!-- スロット 1~8（JSで生成） -->
+        </div>
+
+        <button id="play-progression-btn" class="mt-8 w-full py-4 bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-400 hover:to-pink-500 rounded-xl font-bold text-lg shadow-lg hover:shadow-purple-500/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          コード進行を再生（1〜8枠）
+        </button>
+      </div>
+
+      <!-- 振り返り -->
+      <div class="bg-slate-800 rounded-2xl p-6 shadow-lg border border-slate-700 flex-grow flex flex-col">
+        <h2 class="text-lg font-semibold text-emerald-300 border-b border-slate-700 pb-2 mb-4">3. 気づきを記録する</h2>
+        <label for="reflection-text" class="block text-sm text-slate-400 mb-2">
+          どんな進行を作ると、どんな感情（明るい、悲しい、解決感、浮遊感など）が生まれましたか？自由に書いてみましょう。
+        </label>
+        <textarea id="reflection-text" class="w-full flex-grow min-h-[140px] bg-slate-900 border border-slate-700 rounded-xl p-4 text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none" placeholder="例：C MajorからG7に進み、最後にまたC Majorに戻ると、ホッとした感じ（解決感）があった。"></textarea>
+      </div>
+      
+    </section>
+  </main>
+
+  <script>
+    // ==========================================
+    // 音楽理論データ
+    // ==========================================
+    // C4 〜 C5 の全13音（インデックス 0〜12）
+    const notes = [
+      { label: 'C',  kana: 'C',        full: 'C (C4)' },
+      { label: 'C#', kana: 'C#',       full: 'C# (C#4)' },
+      { label: 'D',  kana: 'D',        full: 'D (D4)' },
+      { label: 'D#', kana: 'D#',       full: 'D# (D#4)' },
+      { label: 'E',  kana: 'E',        full: 'E (E4)' },
+      { label: 'F',  kana: 'F',        full: 'F (F4)' },
+      { label: 'F#', kana: 'F#',       full: 'F# (F#4)' },
+      { label: 'G',  kana: 'G',        full: 'G (G4)' },
+      { label: 'G#', kana: 'G#',       full: 'G# (G#4)' },
+      { label: 'A',  kana: 'A',        full: 'A (A4)' },
+      { label: 'A#', kana: 'A#',       full: 'A# (A#4)' },
+      { label: 'B',  kana: 'B',        full: 'B (B4)' },
+      { label: 'C5', kana: 'C（1オクターブ上）', full: 'C5 (1oct上)' }
+    ];
+
+    // 3和音（トライアド）と4和音（セブンス・シックスス・add9）の全和音
+    const chordTypes = [
+      // 3和音
+      { id: 'major',     category: 'triad',  categoryLabel: '3和音（トライアド）', name: 'Major',      kana: 'メジャー',           short: '',       intervals: [0, 4, 7] },
+      { id: 'minor',     category: 'triad',  categoryLabel: '3和音（トライアド）', name: 'Minor',      kana: 'マイナー',           short: 'm',      intervals: [0, 3, 7] },
+      { id: 'dim',       category: 'triad',  categoryLabel: '3和音（トライアド）', name: 'Diminished', kana: 'ディミニッシュ',     short: 'dim',    intervals: [0, 3, 6] },
+      { id: 'aug',       category: 'triad',  categoryLabel: '3和音（トライアド）', name: 'Augmented',  kana: 'オーギュメント',     short: 'aug',    intervals: [0, 4, 8] },
+      { id: 'sus4',      category: 'triad',  categoryLabel: '3和音（トライアド）', name: 'sus4',       kana: 'サスフォー',         short: 'sus4',   intervals: [0, 5, 7] },
+      { id: 'sus2',      category: 'triad',  categoryLabel: '3和音（トライアド）', name: 'sus2',       kana: 'サストゥー',         short: 'sus2',   intervals: [0, 2, 7] },
+      // 4和音
+      { id: '7th',       category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: '7th',        kana: 'セブンス',           short: '7',      intervals: [0, 4, 7, 10] },
+      { id: 'maj7',      category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: 'maj7',       kana: 'メジャーセブンス',   short: 'maj7',   intervals: [0, 4, 7, 11] },
+      { id: 'm7',        category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: 'm7',         kana: 'マイナーセブンス',   short: 'm7',     intervals: [0, 3, 7, 10] },
+      { id: 'm7b5',      category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: 'm7b5',       kana: 'マイナーセブン♭5', short: 'm7♭5', intervals: [0, 3, 6, 10] },
+      { id: 'dim7',      category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: 'dim7',       kana: 'ディミニッシュセブンス', short: 'dim7', intervals: [0, 3, 6, 9] },
+      { id: 'mM7',       category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: 'mM7',        kana: 'マイナーメジャーセブンス', short: 'm(M7)', intervals: [0, 3, 7, 11] },
+      { id: 'aug7',      category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: 'aug7',       kana: 'オーギュメントセブンス', short: 'aug7', intervals: [0, 4, 8, 10] },
+      { id: 'augMaj7',   category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: 'augMaj7',    kana: 'オーギュメントメジャーセブンス', short: 'augM7', intervals: [0, 4, 8, 11] },
+      { id: '6th',       category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: '6th',        kana: 'シックスス',         short: '6',      intervals: [0, 4, 7, 9] },
+      { id: 'm6',        category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: 'm6',         kana: 'マイナーシックスス', short: 'm6',     intervals: [0, 3, 7, 9] },
+      { id: 'add9',      category: 'tetrad', categoryLabel: '4和音（セブンス等）',   name: 'add9',       kana: 'アドナインス',       short: 'add9',   intervals: [0, 4, 7, 14] }
+    ];
+
+    const TIMELINE_LENGTH = 8;
+
+    // ==========================================
+    // アプリケーションの状態
+    // ==========================================
+    const state = {
+      rootIndex: 0, // 0〜12 (C4〜C5)
+      filter: 'all', // 'all' | 'triad' | 'tetrad'
+      typeGlobalIndex: 0, // chordTypes内のインデックス
+      timeline: new Array(TIMELINE_LENGTH).fill(null)
+    };
+
+    // ==========================================
+    // DOM要素の取得
+    // ==========================================
+    const rootSlider = document.getElementById('root-slider');
+    const rootBadge = document.getElementById('root-badge');
+    const rootLabels = document.getElementById('root-labels');
+
+    const typeSelect = document.getElementById('type-select');
+    const typeSlider = document.getElementById('type-slider');
+    const typeButtons = document.getElementById('type-buttons');
+    const typeCategoryLabel = document.getElementById('type-category-label');
+    const typeIntervalsLabel = document.getElementById('type-intervals-label');
+    const filterButtons = document.querySelectorAll('.chord-filter-btn');
+
+    const currentChordNameEl = document.getElementById('current-chord-name');
+    const currentChordKanaEl = document.getElementById('current-chord-kana');
+    const currentChordNotesEl = document.getElementById('current-chord-notes');
+    const rippleContainer = document.getElementById('ripple-container');
+    const currentDraggable = document.getElementById('current-chord-draggable');
+
+    const playCurrentBtn = document.getElementById('play-current-btn');
+    const playProgressionBtn = document.getElementById('play-progression-btn');
+    const clearAllBtn = document.getElementById('clear-all-btn');
+    const timelineContainer = document.getElementById('timeline-container');
+
+    // ==========================================
+    // Web Audio API
+    // ==========================================
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    document.body.addEventListener('click', () => {
+      if (audioCtx) audioCtx.resume();
+    }, { once: true });
+
+    function playTone(freq, startTime, duration) {
+      if (!audioCtx) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      // 4和音でも歪みにくいよう、少し控えめなゲイン設計
+      gain.gain.setValueAtTime(0, startTime);
+      gain.gain.linearRampToValueAtTime(0.16, startTime + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(startTime);
+      osc.stop(startTime + duration);
+    }
+
+    function playChord(rootOffset, intervals, duration = 1.5) {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const baseFreq = 261.625565; // C4の周波数 (rootOffset=12 で C5 = 523.25Hz)
+
+      intervals.forEach(interval => {
+        const freq = baseFreq * Math.pow(2, (rootOffset + interval) / 12);
+        playTone(freq, now, duration);
+      });
+    }
+
+    // ==========================================
+    // ヘルパー関数
+    // ==========================================
+    function getFilteredChords() {
+      if (state.filter === 'all') {
+        return chordTypes.map((c, idx) => ({ chord: c, globalIndex: idx }));
+      }
+      return chordTypes
+        .map((c, idx) => ({ chord: c, globalIndex: idx }))
+        .filter(item => item.chord.category === state.filter);
+    }
+
+    function formatChordNotes(rootOffset, intervals) {
+      return intervals.map(interval => {
+        const semitone = rootOffset + interval;
+        const pitchClass = notes[semitone % 12].label;
+        const octave = 4 + Math.floor(semitone / 12);
+        return `${pitchClass}${octave}`;
+      }).join(' - ');
+    }
+
+    // ==========================================
+    // UIの初期化と更新
+    // ==========================================
+    function initRootLabels() {
+      rootLabels.innerHTML = '';
+      notes.forEach((note, i) => {
+        const span = document.createElement('span');
+        span.textContent = note.label;
+        span.title = note.full;
+        span.className = `cursor-pointer transition-colors hover:text-white py-0.5 rounded ${i === state.rootIndex ? 'text-blue-400 font-bold bg-slate-900' : 'text-slate-500'}`;
+        span.onclick = () => {
+          rootSlider.value = i;
+          updateState();
+        };
+        rootLabels.appendChild(span);
+      });
+    }
+
+    function rebuildTypeControls() {
+      const filtered = getFilteredChords();
+      typeSelect.innerHTML = '';
+
+      filtered.forEach(({ chord, globalIndex }, localIdx) => {
+        const option = document.createElement('option');
+        option.value = globalIndex;
+        const tag = chord.category === 'triad' ? '3和音' : '4和音';
+        option.textContent = `[${tag}] ${chord.name} (${chord.short || 'Major'})`;
+        option.dataset.localIndex = localIdx;
+        typeSelect.appendChild(option);
+      });
+
+      typeSlider.min = 0;
+      typeSlider.max = Math.max(0, filtered.length - 1);
+
+      // 現在の選択がフィルタ内にあれば維持、なければ先頭へ
+      const foundLocalIdx = filtered.findIndex(item => item.globalIndex === state.typeGlobalIndex);
+      if (foundLocalIdx >= 0) {
+        typeSlider.value = foundLocalIdx;
+        typeSelect.value = state.typeGlobalIndex;
+      } else if (filtered.length > 0) {
+        state.typeGlobalIndex = filtered[0].globalIndex;
+        typeSlider.value = 0;
+        typeSelect.value = state.typeGlobalIndex;
+      }
+    }
+    function rebuildTypeControls() {
+      const filtered = getFilteredChords();
+      typeButtons.innerHTML = '';
+
+      typeSlider.min = 0;
+      typeSlider.max = Math.max(0, filtered.length - 1);
+
+      // 現在の選択がフィルタ内にあれば維持、なければ先頭へ
+      let foundLocalIdx = filtered.findIndex(item => item.globalIndex === state.typeGlobalIndex);
+      if (foundLocalIdx < 0 && filtered.length > 0) {
+        state.typeGlobalIndex = filtered[0].globalIndex;
+        foundLocalIdx = 0;
+      }
+      typeSlider.value = Math.max(0, foundLocalIdx);
+
+      filtered.forEach(({ chord, globalIndex }, localIdx) => {
+        const isSelected = globalIndex === state.typeGlobalIndex;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.globalIndex = globalIndex;
+        btn.dataset.localIndex = localIdx;
+        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+        const labelText = chord.short || chord.name;
+        const subText = chord.category === 'triad' ? '3和音' : '4和音';
+
+        btn.className = isSelected
+          ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white border border-blue-400 shadow-sm transition-all flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:border-blue-400 hover:text-white transition-all flex items-center gap-1.5';
+
+        btn.innerHTML = `<span>${labelText}</span><span class="text-[10px] opacity-75">${subText}</span>`;
+
+        btn.addEventListener('click', () => {
+          state.typeGlobalIndex = globalIndex;
+          typeSlider.value = localIdx;
+          syncTypeButtonStates();
+          updateState();
+        });
+
+        typeButtons.appendChild(btn);
+      });
+    }
+
+    function syncTypeButtonStates() {
+      const buttons = typeButtons.querySelectorAll('button[data-global-index]');
+      buttons.forEach(btn => {
+        const globalIdx = parseInt(btn.dataset.globalIndex, 10);
+        const isSelected = globalIdx === state.typeGlobalIndex;
+        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        btn.className = isSelected
+          ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white border border-blue-400 shadow-sm transition-all flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-full text-xs font-medium bg-slate-900 text-slate-300 border border-slate-700 hover:border-blue-400 hover:text-white transition-all flex items-center gap-1.5';
+      });
+    }
+
+    function generateRippleHTML(rootOffset, intervals) {
+      const noteCount = intervals.length;
+      return intervals.map((interval, i) => {
+        const noteIndex = (rootOffset + interval) % 12;
+        const hue = noteIndex * 30;
+        const ratio = noteCount > 1 ? 1 - (i / noteCount) * 0.65 : 1;
+        const scale = Math.round(ratio * 100);
+        return `
+          <div class="absolute rounded-full opacity-60 mix-blend-screen shadow-[0_0_20px_rgba(0,0,0,0.5)] transition-all duration-500 ease-out flex items-center justify-center border border-white/20"
+               style="background-color: hsl(${hue}, 80%, 55%); width: ${scale}%; height: ${scale}%;">
+          </div>`;
+      }).join('');
+    }
+
+    function updateState() {
+      state.rootIndex = parseInt(rootSlider.value, 10);
+      const chordType = chordTypes[state.typeGlobalIndex] || chordTypes[0];
+
+      const rootNote = notes[state.rootIndex];
+      rootBadge.textContent = rootNote.full;
+
+      // ルートラベルのハイライト更新
+      Array.from(rootLabels.children).forEach((el, i) => {
+        el.className = `cursor-pointer transition-colors hover:text-white py-0.5 rounded ${i === state.rootIndex ? 'text-blue-400 font-bold bg-slate-900' : 'text-slate-500'}`;
+      });
+
+      // 和音情報表示
+      typeCategoryLabel.textContent = chordType.categoryLabel;
+      typeIntervalsLabel.textContent = `構成音程: [${chordType.intervals.join(', ')}]`;
+
+      const displayName = `${rootNote.label}${chordType.short ? ' ' + chordType.short : (chordType.category === 'triad' ? '' : ' ' + chordType.name)}`;
+      currentChordNameEl.textContent = displayName.trim();
+      currentChordKanaEl.textContent = `${rootNote.kana} ${chordType.kana}`;
+      currentChordNotesEl.textContent = formatChordNotes(state.rootIndex, chordType.intervals);
+
+      // 波紋の描画
+      rippleContainer.innerHTML = generateRippleHTML(state.rootIndex, chordType.intervals);
+    }
+
+    // ==========================================
+    // タイムライン（8枠）の生成とドラッグ＆ドロップ
+    // ==========================================
+    function initTimelineSlots() {
+      timelineContainer.innerHTML = '';
+      for (let i = 0; i < TIMELINE_LENGTH; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'chord-slot relative aspect-[3/4] bg-slate-900 rounded-xl border-2 border-slate-700 flex flex-col items-center justify-center transition-all';
+        slot.dataset.index = i;
+
+        // 小節番号バッジ
+        const badge = document.createElement('span');
+        badge.className = 'slot-number absolute top-1.5 left-2 text-[10px] font-mono text-slate-500 z-20 pointer-events-none';
+        badge.textContent = `${i + 1}`;
+        slot.appendChild(badge);
+
+        // ドラッグ＆ドロップイベント
+        slot.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          slot.classList.add('drag-over');
+        });
+
+        slot.addEventListener('dragleave', () => {
+          slot.classList.remove('drag-over');
+        });
+
+        slot.addEventListener('drop', (e) => {
+          e.preventDefault();
+          slot.classList.remove('drag-over');
+
+          try {
+            const dataString = e.dataTransfer.getData('application/json');
+            if (!dataString) return;
+            const data = JSON.parse(dataString);
+
+            state.timeline[i] = data;
+            renderSlot(slot, data, i);
+          } catch (err) {
+            console.error('Drop error:', err);
+          }
+        });
+
+        timelineContainer.appendChild(slot);
+      }
+    }
+
+    function renderSlot(slot, data, index) {
+      const displayName = `${data.rootName}${data.shortName ? ' ' + data.shortName : ''}`.trim();
+
+      slot.innerHTML = `
+        <span class="slot-number absolute top-1.5 left-2 text-[10px] font-mono text-slate-400 z-20 pointer-events-none">${index + 1}</span>
+        <button type="button" aria-label="枠${index + 1}をクリア" class="absolute top-1 right-1 cursor-pointer text-slate-400 hover:text-red-400 p-1 z-20 transition-colors" onclick="clearSlot(${index})">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+        </button>
+        <div class="absolute inset-2 flex items-center justify-center overflow-hidden rounded-lg pointer-events-none">
+          ${generateRippleHTML(data.rootIndex, data.intervals)}
+        </div>
+        <div class="absolute bottom-2 left-1 right-1 text-center z-10 pointer-events-none">
+          <span class="bg-slate-900/85 backdrop-blur-sm px-2 py-0.5 rounded text-xs font-bold text-white shadow inline-block truncate max-w-full">${displayName}</span>
+        </div>
+      `;
+      slot.classList.replace('border-slate-700', 'border-blue-500/50');
+    }
+
+    window.clearSlot = (index) => {
+      state.timeline[index] = null;
+      const slot = document.querySelector(`.chord-slot[data-index="${index}"]`);
+      if (!slot) return;
+      slot.innerHTML = `<span class="slot-number absolute top-1.5 left-2 text-[10px] font-mono text-slate-500 z-20 pointer-events-none">${index + 1}</span>`;
+      slot.classList.replace('border-blue-500/50', 'border-slate-700');
+    };
+
+    clearAllBtn.addEventListener('click', () => {
+      for (let i = 0; i < TIMELINE_LENGTH; i++) {
+        window.clearSlot(i);
+      }
+    });
+
+    // ドラッグ元（現在の和音）
+    currentDraggable.addEventListener('dragstart', (e) => {
+      e.dataTransfer.effectAllowed = 'copy';
+      const chordType = chordTypes[state.typeGlobalIndex];
+      const chordData = {
+        rootIndex: state.rootIndex,
+        rootName: notes[state.rootIndex].label,
+        typeIndex: state.typeGlobalIndex,
+        typeName: chordType.name,
+        shortName: chordType.short,
+        intervals: chordType.intervals
+      };
+      e.dataTransfer.setData('application/json', JSON.stringify(chordData));
+      currentDraggable.classList.add('dragging');
+    });
+
+    currentDraggable.addEventListener('dragend', () => {
+      currentDraggable.classList.remove('dragging');
+    });
+
+    // ==========================================
+    // 再生機能
+    // ==========================================
+    playCurrentBtn.addEventListener('click', () => {
+      const type = chordTypes[state.typeGlobalIndex];
+      playChord(state.rootIndex, type.intervals, 1.5);
+
+      currentDraggable.classList.add('scale-105', 'border-blue-400');
+      setTimeout(() => {
+        currentDraggable.classList.remove('scale-105', 'border-blue-400');
+      }, 200);
+    });
+
+    playProgressionBtn.addEventListener('click', async () => {
+      playProgressionBtn.disabled = true;
+      const originalText = playProgressionBtn.innerHTML;
+      playProgressionBtn.innerHTML = '<span class="animate-pulse">再生中（1〜8枠）...</span>';
+
+      for (let i = 0; i < TIMELINE_LENGTH; i++) {
+        const chordData = state.timeline[i];
+        const slotEl = document.querySelector(`.chord-slot[data-index="${i}"]`);
+
+        if (chordData) {
+          slotEl.classList.add('ring-4', 'ring-blue-400', 'scale-105', 'z-10');
+          playChord(chordData.rootIndex, chordData.intervals, 1.4);
+        } else {
+          slotEl.classList.add('ring-2', 'ring-slate-600', 'bg-slate-800');
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 1500));
+
+        slotEl.classList.remove('ring-4', 'ring-blue-400', 'scale-105', 'z-10', 'ring-2', 'ring-slate-600', 'bg-slate-800');
+      }
+
+      playProgressionBtn.disabled = false;
+      playProgressionBtn.innerHTML = originalText;
+    });
+
+    // ==========================================
+    // 初期化処理
+    // ==========================================
+    window.onload = () => {
+      initRootLabels();
+      initTimelineSlots();
+      rebuildTypeControls();
+
+      rootSlider.addEventListener('input', updateState);
+
+      typeSlider.addEventListener('input', () => {
+        const filtered = getFilteredChords();
+        const localIdx = parseInt(typeSlider.value, 10);
+        if (filtered[localIdx]) {
+          state.typeGlobalIndex = filtered[localIdx].globalIndex;
+          syncTypeButtonStates();
+          updateState();
+        }
+      });
+
+      filterButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.dataset.filter;
+          filterButtons.forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'chord-filter-btn px-2.5 py-1 rounded-md bg-blue-600 text-white font-semibold transition-colors'
+              : 'chord-filter-btn px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition-colors';
+          });
+          rebuildTypeControls();
+          updateState();
+        });
+      });
+
+      updateState();
+    };
+  </script>
+</body>
+</html>
